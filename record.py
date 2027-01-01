@@ -1,6 +1,6 @@
 """Record raw Bluetooth packets from a Polar H10 to a .jsonl file.
 
-Packets are saved exactly as they arrive, so you can change your decoder later
+Packets are saved exactly as they arrive, so the decoder can change later
 without recording again. If the link drops, this reconnects and carries on.
 """
 import argparse

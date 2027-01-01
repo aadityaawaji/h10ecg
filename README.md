@@ -2,7 +2,7 @@
 
 Tools for recording raw ECG from a Polar H10 chest strap over Bluetooth Low Energy, measuring how reliable the wireless link is, and detecting heartbeats in the signal.
 
-**Status: in progress.** Recording works on iPhone. The packet decoding, link measurement and heartbeat detection in `my_code.py` are being written now.
+**Status: in progress.** Recording works on iPhone. The packet decoding, link measurement and heartbeat detection in `ecg_pipeline.py` are being written now.
 
 ## How it works
 
@@ -15,12 +15,12 @@ Tools for recording raw ECG from a Polar H10 chest strap over Bluetooth Low Ener
 
 | Path | Purpose |
 |---|---|
-| `my_code.py` | Packet decoding, link statistics and heartbeat detection |
+| `ecg_pipeline.py` | Packet decoding, link statistics and heartbeat detection |
 | `iphone-recorder/` | SwiftUI app designed to keep recording with the screen locked |
 | `record.py` | Recorder for a Mac or Windows laptop |
 | `sim.py` | Generates a synthetic recording with known beats and known packet loss |
 | `analyze.py` | Prints a report and saves a chart for a recording |
-| `test_my_code.py` | Tests for `my_code.py` |
+| `test_ecg_pipeline.py` | Tests for `ecg_pipeline.py` |
 
 ## Setup
 
@@ -39,7 +39,7 @@ To run the iPhone app, open `iphone-recorder/H10Recorder.xcodeproj` in Xcode and
 
 ## Usage
 
-Once `my_code.py` is complete:
+Once `ecg_pipeline.py` is complete:
 
 ```
 python sim.py
@@ -56,4 +56,4 @@ To record from a strap with a laptop, run `python record.py --minutes 5`. Stop t
 
 ## Credits
 
-The iPhone app, recorders, simulator, report script and tests were written with AI assistance (Claude). I am writing the decoding, link analysis and heartbeat detection in `my_code.py`.
+The iPhone app, recorders, simulator, report script and tests were written with AI assistance (Claude). I am writing the decoding, link analysis and heartbeat detection in `ecg_pipeline.py`.
