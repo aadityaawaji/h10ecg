@@ -1,4 +1,4 @@
-# Recordings are your own heart data. Keep them out of public repos.
+# Recordings are personal heart data, so they stay out of the repo.
 recordings/
 .venv/
 __pycache__/

@@ -1,4 +1,4 @@
-"""Checks for my_code.py, in the order you should write the functions."""
+"""Tests for my_code.py."""
 import numpy as np
 import pytest
 

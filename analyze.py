@@ -1,4 +1,4 @@
-"""Run your functions on a recording, print the report and save a chart."""
+"""Run the analysis on a recording, print the report and save a chart."""
 import json
 import sys
 from pathlib import Path
