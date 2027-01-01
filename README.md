@@ -1,62 +1,59 @@
 # h10ecg
 
-Records raw ECG packets from a Polar H10 chest strap over Bluetooth Low Energy, decodes them
-byte by byte, measures how reliable the link is, and detects heartbeats. Detected beats are
-checked against the strap's own beat-to-beat timing.
+Tools for recording raw ECG from a Polar H10 chest strap over Bluetooth Low Energy, measuring how reliable the wireless link is, and detecting heartbeats in the signal.
 
-## Status
+**Status: in progress.** Recording works on iPhone. The packet decoding, link measurement and heartbeat detection in `my_code.py` are being written now.
 
-Work in progress. Recording works; the analysis functions in `my_code.py` are being written.
+## How it works
 
-- [x] Record raw packets on a laptop or an iPhone
-- [ ] Decode ECG packets (24-bit signed little-endian samples, in microvolts)
-- [ ] Decode heart rate and beat-to-beat (RR) packets
-- [ ] Measure sample rate, lost samples and arrival jitter
-- [ ] Detect heartbeats (R peaks)
-- [ ] Refine beat timing to better than one sample
-
-## Setup
-
-    python3 -m venv .venv
-    source .venv/bin/activate
-    pip install -r requirements.txt
-
-## Usage
-
-    python record.py --minutes 5                # record from the strap
-    python sim.py                               # or make a simulated recording
-    python analyze.py recordings/<file>.jsonl   # print a report and save a chart
-    python -m pytest                            # run the tests
-
-`analyze.py` and the tests need the functions in `my_code.py`, so they fail until those are done.
+1. **Record.** The iPhone app or `record.py` subscribes to the strap's ECG and heart rate notifications and saves every raw packet with its arrival time. Both reconnect if the link drops.
+2. **Decode.** Each ECG packet holds a 64-bit timestamp in nanoseconds and signed 24-bit little-endian samples in microvolts.
+3. **Measure the link.** Strap timestamps are compared with sample counts and arrival times to find the true sample rate, lost samples, gaps and jitter.
+4. **Detect heartbeats.** A band-pass filter and slope-based detector locates each beat, and the results are compared with the strap's own beat-to-beat intervals.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
-| `my_code.py` | Packet decoding, link measurements and heartbeat detection |
-| `record.py` | Records the strap from a laptop and reconnects if the link drops |
-| `iphone-recorder/` | iPhone app that records the same format without a laptop nearby |
-| `sim.py` | Generates a recording with known beats and known packet loss |
-| `analyze.py` | Runs the analysis on a recording and saves a chart |
+| `my_code.py` | Packet decoding, link statistics and heartbeat detection |
+| `iphone-recorder/` | SwiftUI app designed to keep recording with the screen locked |
+| `record.py` | Recorder for a Mac or Windows laptop |
+| `sim.py` | Generates a synthetic recording with known beats and known packet loss |
+| `analyze.py` | Prints a report and saves a chart for a recording |
 | `test_my_code.py` | Tests for `my_code.py` |
 
-To install the iPhone app, open `iphone-recorder/H10Recorder.xcodeproj` in Xcode, choose a team
-and bundle identifier under Signing & Capabilities, and run it on a device.
+## Setup
 
-## Recording format
+Requires Python 3.10 or newer.
 
-One JSON object per line, one line per Bluetooth packet or connection event:
+```
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest
+```
 
-    {"t": 31895.043, "ch": "ecg", "hex": "00..."}
+Tests for functions that aren't written yet fail with `NotImplementedError`.
 
-`t` is the receiving device's clock in seconds, `ch` is `ecg`, `hr`, `connected` or
-`disconnected`, and `hex` is the untouched packet. Raw packets are kept so that a recording can
-be decoded again whenever the decoder changes.
+To run the iPhone app, open `iphone-recorder/H10Recorder.xcodeproj` in Xcode and choose your own signing team and bundle identifier.
 
-## AI use
+## Usage
 
-Claude wrote the iPhone app and the starter files (recorder, simulator, report and tests).
-I am writing `my_code.py`.
+Once `my_code.py` is complete:
 
-Not a medical device. Do not use the output to judge anyone's health.
+```
+python sim.py
+python analyze.py recordings/sim.jsonl
+```
+
+To record from a strap with a laptop, run `python record.py --minutes 5`. Stop the recording before taking the strap off, because the H10 can keep streaming and drain its battery.
+
+## Limitations
+
+- Agreement with the strap's own beat timing is not a measure of medical accuracy, because both use the same electrodes.
+- The strap and the recorder use separate clocks, so this measures jitter, not one-way delay.
+- This is not a medical device.
+
+## Credits
+
+The iPhone app, recorders, simulator, report script and tests were written with AI assistance (Claude). I am writing the decoding, link analysis and heartbeat detection in `my_code.py`.
