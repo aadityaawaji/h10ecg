@@ -1,0 +1,9 @@
+# Recordings are your own heart data. Keep them out of public repos.
+recordings/
+.venv/
+__pycache__/
+.pytest_cache/
+solution/
+build/
+xcuserdata/
+.DS_Store
