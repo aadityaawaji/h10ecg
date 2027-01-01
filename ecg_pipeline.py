@@ -43,7 +43,23 @@ def decode_hr(packet: bytes):
 
     RR values arrive in units of 1/1024 second and are returned in milliseconds.
     """
-    raise NotImplementedError
+    flags = packet[0]
+    offset = 1
+    if flags & (1 << 0):
+        # BPM takes two bytes when bit 0 is on.
+        heart_rate = int.from_bytes(packet[offset:offset + 2], "little")
+        offset += 2
+    else:
+        heart_rate = packet[offset]
+        offset += 1
+    if flags & (1 << 3):
+        offset += 2
+    rr_ms_list = []
+    if flags & (1 << 4):
+        for i in range(offset, len(packet), 2):
+            rr = int.from_bytes(packet[i:i+2], "little")
+            rr_ms_list.append(rr*1000 /1024)
+    return (heart_rate, rr_ms_list)
 
 
 def link_stats(packets):
@@ -63,7 +79,51 @@ def link_stats(packets):
       longest_gap_s   the biggest (dt - n_samples / rate) among gaps, or 0.0
       jitter_p95_ms   95th percentile of |da - dt| in ms, leaving out the gaps
     """
-    raise NotImplementedError
+    if len(packets) < 2:
+        raise ValueError("At least two packets are needed")
+
+    strap_deltas = []
+    arrival_deltas = []
+    sample_counts = []
+    for i in range(1, len(packets)):
+        previous = packets[i - 1]
+        current = packets[i]
+
+        arrival_s, timestamp_ns, n_samples = current
+        previous_arrival_s, previous_timestamp_ns, _ = previous
+
+        dt = (timestamp_ns - previous_timestamp_ns) / 1e9
+        da = arrival_s - previous_arrival_s
+
+        strap_deltas.append(dt)
+        arrival_deltas.append(da)
+        sample_counts.append(n_samples)
+
+    seconds_per_sample = [dt / count for dt, count in zip(strap_deltas, sample_counts)]
+    rate = 1 / np.median(seconds_per_sample)
+
+    lost_samples = 0
+    gaps = 0
+    longest_gap_s = 0.0
+    jitter_ms = []
+
+    for dt, da, count in zip(strap_deltas, arrival_deltas, sample_counts):
+        expected_duration = count / rate
+        if dt > 1.5 * expected_duration:
+            gaps += 1
+            lost_samples += round(dt * rate) - count
+            longest_gap_s = max(longest_gap_s, dt - expected_duration)
+        else:
+            jitter_ms.append(abs(da - dt) * 1000)
+
+    return {
+        "sample_rate_hz": float(rate),
+        "lost_samples": lost_samples,
+        "gaps": gaps,
+        "longest_gap_s": float(longest_gap_s),
+        "jitter_p95_ms": float(np.percentile(jitter_ms, 95)) if jitter_ms else 0.0,
+    }
+
 
 
 def find_beats(ecg, rate):
