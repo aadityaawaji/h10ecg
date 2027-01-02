@@ -1,5 +1,6 @@
 """Decode Polar H10 packets, measure the Bluetooth link and detect heartbeats."""
 import numpy as np
+from scipy.signal import butter, find_peaks, sosfiltfilt
 
 
 def decode_ecg(packet: bytes):
@@ -127,11 +128,44 @@ def link_stats(packets):
 
 
 def find_beats(ecg, rate):
-    """Return the sample positions of the heartbeats (R peaks) in `ecg`.
+    """Return estimated heartbeat positions as sample indices.
 
-    The result is a sorted numpy integer array.
+    A narrow filter identifies candidates; a wider filter locates the strongest
+    local deflection. Downward deflections can therefore be selected too.
     """
-    raise NotImplementedError
+    signal = np.asarray(ecg, dtype=float)
+    if signal.ndim != 1 or not np.all(np.isfinite(signal)):
+        raise ValueError("ECG must be a one-dimensional array of finite values")
+    if not np.isfinite(rate) or rate <= 80:
+        raise ValueError("Sample rate must be greater than 80 Hz")
+    # The zero-phase filters need enough samples for their edge padding.
+    if len(signal) <= 27:
+        return np.array([], dtype=int)
+
+    detection_filter = butter(3, [5, 15], btype="bandpass", fs=rate, output="sos")
+    location_filter = butter(3, [0.5, 40], btype="bandpass", fs=rate, output="sos")
+    detection = sosfiltfilt(detection_filter, signal)
+    location = sosfiltfilt(location_filter, signal)
+
+    # Sharp changes have high slope energy. Smooth it to group each QRS complex.
+    energy = np.gradient(detection) ** 2
+    window = max(1, round(0.12 * rate))
+    energy = np.convolve(energy, np.ones(window) / window, mode="same")
+    if not np.any(energy > 0):
+        return np.array([], dtype=int)
+    candidates, _ = find_peaks(energy, height=0.15 * np.max(energy),
+                               distance=max(1, round(0.3 * rate)))
+
+    # Search around each candidate for the largest deflection from the local baseline.
+    radius = max(1, round(0.1 * rate))
+    beats = []
+    for candidate in candidates:
+        start = max(0, candidate - radius)
+        end = min(len(signal), candidate + radius + 1)
+        segment = location[start:end]
+        baseline = np.median(segment)
+        beats.append(start + int(np.argmax(np.abs(segment - baseline))))
+    return np.unique(np.asarray(beats, dtype=int))
 
 
 def refine_peaks(ecg, beats):
